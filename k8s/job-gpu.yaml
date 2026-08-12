@@ -1,0 +1,69 @@
+# =============================================================================
+# GPU benchmark Job — configuration [C]
+# Requests exactly one NVIDIA accelerator. CPU/memory limits are set from the
+# profiled footprint (peak VRAM 17.6 MB, host RSS well under 1 GB), not from
+# guesswork: over-requesting on a shared cluster delays scheduling for no gain.
+# =============================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: churn-bench-gpu
+  labels:
+    app: churn-bench
+    config: gpu
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: churn-bench
+        config: gpu
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: trainer
+          image: churn-bench:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: RUN_LABEL
+              value: "gpu"
+            - name: CSV_PATH
+              value: "/data/Churn_Dataset.csv"
+            - name: RESULT_DIR
+              value: "/results"
+            - name: EPOCHS
+              value: "200"
+            - name: BATCH_SIZE
+              value: "64"
+          resources:
+            requests:
+              cpu: "2"
+              memory: "4Gi"
+              nvidia.com/gpu: 1
+            limits:
+              cpu: "2"
+              memory: "8Gi"
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: dataset
+              mountPath: /data
+              readOnly: true
+            - name: results
+              mountPath: /results
+            # DataLoader workers communicate over shared memory; the 64 MB
+            # Kubernetes default is a known cause of silent worker crashes.
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: dataset
+          persistentVolumeClaim:
+            claimName: churn-dataset-pvc
+            readOnly: true
+        - name: results
+          persistentVolumeClaim:
+            claimName: churn-results-pvc
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi

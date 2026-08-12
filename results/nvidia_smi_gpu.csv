@@ -1,0 +1,2 @@
+name, utilization.gpu [%], memory.used [MiB], memory.total [MiB]
+Tesla T4, 8 %, 161 MiB, 15360 MiB

@@ -1,0 +1,38 @@
+# =============================================================================
+# Storage claims.
+#
+# Sizing rationale: the dataset is ~600 KB on disk and ~320 KB resident as a
+# float32 array — smaller than a single CPU core's L2 cache. The 1 Gi claim is
+# the practical minimum, not a fitted estimate. No NVMe scratch tier or
+# distributed filesystem is provisioned: the working set fits in cache, so an
+# NFS or object-store ingest path would add network round-trips to a pipeline
+# that currently performs exactly one read at startup.
+#
+# ReadOnlyMany on the dataset lets all three benchmark configurations mount the
+# same volume concurrently without write contention.
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: churn-dataset-pvc
+  labels:
+    app: churn-bench
+spec:
+  accessModes:
+    - ReadOnlyMany
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: churn-results-pvc
+  labels:
+    app: churn-bench
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

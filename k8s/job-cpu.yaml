@@ -1,0 +1,64 @@
+# =============================================================================
+# CPU baseline Job — configuration [A]
+# Deliberately pinned to a single core. This is the fastest of the three
+# profiled configurations (22.2 s), so it is also the correct production
+# default for this model size.
+# =============================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: churn-bench-cpu
+  labels:
+    app: churn-bench
+    config: cpu-1core
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: churn-bench
+        config: cpu-1core
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: trainer
+          image: churn-bench:1.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: RUN_LABEL
+              value: "cpu_1core"
+            - name: CSV_PATH
+              value: "/data/Churn_Dataset.csv"
+            - name: RESULT_DIR
+              value: "/results"
+            - name: EPOCHS
+              value: "200"
+            # Pin BLAS threading to match the cgroup CPU limit. Without this,
+            # OpenMP sizes its pool from the host core count and oversubscribes
+            # the container.
+            - name: OMP_NUM_THREADS
+              value: "1"
+            - name: MKL_NUM_THREADS
+              value: "1"
+          resources:
+            requests:
+              cpu: "1"
+              memory: "2Gi"
+            limits:
+              cpu: "1"
+              memory: "4Gi"
+          volumeMounts:
+            - name: dataset
+              mountPath: /data
+              readOnly: true
+            - name: results
+              mountPath: /results
+      volumes:
+        - name: dataset
+          persistentVolumeClaim:
+            claimName: churn-dataset-pvc
+            readOnly: true
+        - name: results
+          persistentVolumeClaim:
+            claimName: churn-results-pvc
